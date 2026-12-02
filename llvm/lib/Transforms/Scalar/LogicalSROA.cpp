@@ -46,28 +46,29 @@ collectLifetimeIntrinsicsUsing(Instruction &I) {
 // Returns true if all direct and indirect users of the alloca
 // allow the split.
 static bool isAllocaSplittable(StructuredAllocaInst &SAI) {
-  SmallVector<Value *> WorkList(SAI.users());
-  DenseSet<Value *> Visited;
+  SmallVector<Use *> WorkList;
+  DenseSet<Use *> Visited;
 
   // Helper function to enqueue all non-visited users of `I`.
   auto enqueueAllUsers = [&](Instruction *I) {
-    for (auto *U : I->users()) {
-      if (Visited.contains(U))
+    for (Use &U : I->uses()) {
+      if (Visited.contains(&U))
         continue;
-      WorkList.push_back(U);
+      WorkList.push_back(&U);
     }
   };
 
+  enqueueAllUsers(&SAI);
   while (!WorkList.empty()) {
-    Instruction *I = dyn_cast<Instruction>(WorkList.back());
-    WorkList.pop_back();
+    Use *U = WorkList.pop_back_val();
+    if (!Visited.insert(U).second)
+      continue;
+    Instruction *I = dyn_cast<Instruction>(U->getUser());
 
     // User is not an instruction. Not sure what it it, in
     // doubt, don't split.
     if (!I)
       return false;
-
-    Visited.insert(I);
 
     // Those allow the alloca split.
     if (isa<LifetimeIntrinsic>(I))
@@ -81,10 +82,10 @@ static bool isAllocaSplittable(StructuredAllocaInst &SAI) {
       continue;
     }
 
-    // If we store to whole alloca, we cannot split,
-    // otherwise, we can stop looking into derived users.
+    // Storing the pointer escapes it; storing to the whole alloca also
+    // prevents splitting.
     if (auto *SI = dyn_cast<StoreInst>(I)) {
-      if (SI->getPointerOperand() == &SAI)
+      if (SI->getPointerOperand() == &SAI || SI->getValueOperand() == U->get())
         return false;
       continue;
     }
