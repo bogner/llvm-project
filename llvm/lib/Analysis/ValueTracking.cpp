@@ -5733,6 +5733,7 @@ bool llvm::isIntrinsicReturningPointerAliasingArgumentWithoutCapturing(
   // of caution.
   case Intrinsic::amdgcn_make_buffer_rsrc:
     return !MustPreserveProvenance;
+  case Intrinsic::structured_gep:
   case Intrinsic::ptrmask:
     return !MustPreserveOffset;
   case Intrinsic::threadlocal_address:
