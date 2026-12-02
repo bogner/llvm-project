@@ -28,6 +28,28 @@
 
 using namespace llvm;
 
+static bool
+collectDeadResourceUsers(GlobalVariable *GV,
+                         SmallVectorImpl<Instruction *> &DeadInstructions) {
+  SmallVector<Value *> Worklist{GV};
+  while (!Worklist.empty()) {
+    Value *Ptr = Worklist.pop_back_val();
+    for (User *U : Ptr->users()) {
+      if (auto *SGEP = dyn_cast<StructuredGEPInst>(U)) {
+        Worklist.push_back(SGEP);
+      } else if (auto *SI = dyn_cast<StoreInst>(U)) {
+        if (!SI->isSimple() || SI->getPointerOperand() != Ptr ||
+            SI->getValueOperand() == Ptr)
+          return false;
+      } else {
+        return false;
+      }
+      DeadInstructions.push_back(cast<Instruction>(U));
+    }
+  }
+  return true;
+}
+
 static bool removeUnusedResources(Module &M) {
   if (!M.getContext()
            .getLibraryOptions()
@@ -37,7 +59,7 @@ static bool removeUnusedResources(Module &M) {
 
   SmallVector<IntrinsicInst *> Handles;
   SmallVector<IntrinsicInst *> CounterHandles;
-  SmallSetVector<GlobalVariable *, 4> DeadGlobals;
+  SmallSetVector<GlobalVariable *, 4> ResourceGlobals;
 
   for (Function &F : M) {
     for (Instruction &I : instructions(F)) {
@@ -58,21 +80,32 @@ static bool removeUnusedResources(Module &M) {
     }
   }
 
-  bool Changed = false;
-
-  auto VisitHandle = [&](Instruction *Handle) {
-    for (User *U : make_early_inc_range(Handle->users())) {
+  for (IntrinsicInst *Handle : concat<IntrinsicInst *>(Handles, CounterHandles))
+    for (User *U : Handle->users()) {
       auto *SI = dyn_cast<StoreInst>(U);
-      if (!SI || SI->isVolatile() || SI->getValueOperand() != Handle)
+      if (!SI || SI->getValueOperand() != Handle)
         continue;
-      auto *GV = dyn_cast<GlobalVariable>(SI->getPointerOperand());
-      if (!GV || !GV->hasLocalLinkage() || !GV->hasOneUser())
-        continue;
-      SI->eraseFromParent();
-      DeadGlobals.insert(GV);
-      Changed = true;
+      Value *Ptr = SI->getPointerOperand();
+      while (auto *SGEP = dyn_cast<StructuredGEPInst>(Ptr))
+        Ptr = SGEP->getPointerOperand();
+      if (auto *GV = dyn_cast<GlobalVariable>(Ptr))
+        if (GV->hasLocalLinkage())
+          ResourceGlobals.insert(GV);
     }
 
+  bool Changed = false;
+  for (GlobalVariable *GV : ResourceGlobals) {
+    SmallVector<Instruction *> DeadInstructions;
+    if (!collectDeadResourceUsers(GV, DeadInstructions))
+      continue;
+
+    for (Instruction *I : reverse(DeadInstructions))
+      I->eraseFromParent();
+    GV->eraseFromParent();
+    Changed = true;
+  }
+
+  auto VisitHandle = [&](Instruction *Handle) {
     if (Handle->use_empty()) {
       Handle->eraseFromParent();
       Changed = true;
@@ -85,13 +118,6 @@ static bool removeUnusedResources(Module &M) {
     VisitHandle(Counter);
   for (auto *Handle : Handles)
     VisitHandle(Handle);
-
-  for (auto *GV : DeadGlobals) {
-    if (GV->user_empty()) {
-      GV->eraseFromParent();
-      Changed = true;
-    }
-  }
 
   return Changed;
 }
