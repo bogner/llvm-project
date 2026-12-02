@@ -98,3 +98,86 @@ entry:
   %res = add i32 %a, %b
   ret i32 %res
 }
+
+define void @test_store_alloca_pointer(ptr %out) {
+; CHECK-LABEL: define void @test_store_alloca_pointer(
+; CHECK-SAME: ptr [[OUT:%.*]]) {
+; CHECK-NEXT: entry:
+; CHECK-NEXT:   [[TMP:%.*]] = call elementtype({ i32, i32 }) ptr @llvm.structured.alloca.p0()
+; CHECK-NEXT:   [[FIELD:%.*]] = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ i32, i32 }) [[TMP]], i32 1)
+; CHECK-NEXT:   store i32 1, ptr [[FIELD]], align 4
+; CHECK-NEXT:   store ptr [[TMP]], ptr [[OUT]], align 8
+; CHECK-NEXT:   ret void
+entry:
+  %tmp = call elementtype({ i32, i32 }) ptr @llvm.structured.alloca.p0()
+  %field = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ i32, i32 }) %tmp, i32 1)
+  store i32 1, ptr %field
+  store ptr %tmp, ptr %out
+  ret void
+}
+
+; Both operands of the store are derived pointers and must be checked.
+define void @test_store_derived_pointer() {
+; CHECK-LABEL: define void @test_store_derived_pointer() {
+; CHECK-NEXT: entry:
+; CHECK-NEXT:   [[TMP:%.*]] = call elementtype({ ptr, i32 }) ptr @llvm.structured.alloca.p0()
+; CHECK-NEXT:   [[FIELD:%.*]] = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ ptr, i32 }) [[TMP]], i32 1)
+; CHECK-NEXT:   [[SLOT:%.*]] = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ ptr, i32 }) [[TMP]], i32 0)
+; CHECK-NEXT:   store ptr [[FIELD]], ptr [[SLOT]], align 8
+; CHECK-NEXT:   ret void
+entry:
+  %tmp = call elementtype({ ptr, i32 }) ptr @llvm.structured.alloca.p0()
+  %field = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ ptr, i32 }) %tmp, i32 1)
+  %slot = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ ptr, i32 }) %tmp, i32 0)
+  store ptr %field, ptr %slot
+  ret void
+}
+
+define void @test_store_phi_select_pointer(i1 %cond, ptr %out) {
+; CHECK-LABEL: define void @test_store_phi_select_pointer(
+; CHECK-SAME: i1 [[COND:%.*]], ptr [[OUT:%.*]]) {
+; CHECK-NEXT: entry:
+; CHECK-NEXT:   [[TMP:%.*]] = call elementtype({ i32, i32 }) ptr @llvm.structured.alloca.p0()
+; CHECK-NEXT:   [[FIELD0:%.*]] = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ i32, i32 }) [[TMP]], i32 0)
+; CHECK-NEXT:   [[FIELD1:%.*]] = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ i32, i32 }) [[TMP]], i32 1)
+; CHECK-NEXT:   br i1 [[COND]], label %[[LEFT:.*]], label %[[RIGHT:.*]]
+; CHECK:       [[LEFT]]:
+; CHECK-NEXT:   br label %[[MERGE:.*]]
+; CHECK:       [[RIGHT]]:
+; CHECK-NEXT:   br label %[[MERGE]]
+; CHECK:       [[MERGE]]:
+; CHECK-NEXT:   [[MERGED:%.*]] = phi ptr [ [[FIELD0]], %[[LEFT]] ], [ [[FIELD1]], %[[RIGHT]] ]
+; CHECK-NEXT:   [[SELECTED:%.*]] = select i1 [[COND]], ptr [[MERGED]], ptr [[FIELD0]]
+; CHECK-NEXT:   store ptr [[SELECTED]], ptr [[OUT]], align 8
+; CHECK-NEXT:   ret void
+entry:
+  %tmp = call elementtype({ i32, i32 }) ptr @llvm.structured.alloca.p0()
+  %field0 = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ i32, i32 }) %tmp, i32 0)
+  %field1 = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ i32, i32 }) %tmp, i32 1)
+  br i1 %cond, label %left, label %right
+
+left:
+  br label %merge
+
+right:
+  br label %merge
+
+merge:
+  %merged = phi ptr [ %field0, %left ], [ %field1, %right ]
+  %selected = select i1 %cond, ptr %merged, ptr %field0
+  store ptr %selected, ptr %out
+  ret void
+}
+
+define ptr @test_store_other_pointer(ptr %other) {
+; CHECK-LABEL: define ptr @test_store_other_pointer(
+; CHECK-SAME: ptr [[OTHER:%.*]]) {
+; CHECK-NEXT: entry:
+; CHECK-NEXT:   ret ptr [[OTHER]]
+entry:
+  %tmp = call elementtype({ ptr, i32 }) ptr @llvm.structured.alloca.p0()
+  %field = call ptr (ptr, ...) @llvm.structured.gep.p0(ptr elementtype({ ptr, i32 }) %tmp, i32 0)
+  store ptr %other, ptr %field
+  %value = load ptr, ptr %field
+  ret ptr %value
+}
