@@ -89,11 +89,12 @@ static bool isAllocaSplittable(StructuredAllocaInst &SAI) {
       continue;
     }
 
-    // PHI and Select instruction are not inherently preventing
-    // the split, but correctly handling those requires more testing,
-    // so postponing this (See #193749)
-    if (isa<PHINode>(I) || isa<SelectInst>(I))
-      return false;
+    // Walk through PHI and Select instructions to handle cases where we don't
+    // need to speculate or predicate.
+    if (isa<PHINode>(I) || isa<SelectInst>(I)) {
+      enqueueAllUsers(I);
+      continue;
+    }
 
     if (auto *SGEP = dyn_cast<StructuredGEPInst>(I)) {
       // If the SGEP has no indices and is still there, this probably means the
