@@ -112,6 +112,7 @@
 #include "llvm/Transforms/Scalar/JumpTableToSwitch.h"
 #include "llvm/Transforms/Scalar/JumpThreading.h"
 #include "llvm/Transforms/Scalar/LICM.h"
+#include "llvm/Transforms/Scalar/LogicalSROA.h"
 #include "llvm/Transforms/Scalar/LoopDeletion.h"
 #include "llvm/Transforms/Scalar/LoopDistribute.h"
 #include "llvm/Transforms/Scalar/LoopFlatten.h"
@@ -376,6 +377,7 @@ PassBuilder::buildO1FunctionSimplificationPipeline(OptimizationLevel Level,
 
   // Form SSA out of local memory accesses after breaking apart aggregates into
   // scalars.
+  FPM.addPass(LogicalSROAPass());
   FPM.addPass(SROAPass(SROAOptions::ModifyCFG));
 
   // Catch trivial redundancies
@@ -466,6 +468,7 @@ PassBuilder::buildO1FunctionSimplificationPipeline(OptimizationLevel Level,
                                               /*UseMemorySSA=*/false));
 
   // Delete small array after loop unroll.
+  FPM.addPass(LogicalSROAPass());
   FPM.addPass(SROAPass(SROAOptions::ModifyCFG));
 
   // Specially optimize memory movement as it doesn't look like dataflow in SSA.
@@ -519,6 +522,7 @@ PassBuilder::buildFunctionSimplificationPipeline(OptimizationLevel Level,
 
   // Form SSA out of local memory accesses after breaking apart aggregates into
   // scalars.
+  FPM.addPass(LogicalSROAPass());
   FPM.addPass(SROAPass(SROAOptions::ModifyCFG));
 
   // Catch trivial redundancies
@@ -649,6 +653,7 @@ PassBuilder::buildFunctionSimplificationPipeline(OptimizationLevel Level,
                                               /*UseMemorySSA=*/false));
 
   // Delete small array after loop unroll.
+  FPM.addPass(LogicalSROAPass());
   FPM.addPass(SROAPass(SROAOptions::ModifyCFG));
 
   // Try vectorization/scalarization transforms that are both improvements
@@ -746,6 +751,7 @@ void PassBuilder::addPreInlinerPasses(ModulePassManager &MPM,
   CGSCCPassManager &CGPipeline = MIWP.getPM();
 
   FunctionPassManager FPM;
+  FPM.addPass(LogicalSROAPass());
   FPM.addPass(SROAPass(SROAOptions::ModifyCFG));
   FPM.addPass(EarlyCSEPass()); // Catch trivial redundancies.
   FPM.addPass(SimplifyCFGPass(SimplifyCFGOptions().convertSwitchRangeToICmp(
@@ -1059,6 +1065,7 @@ ModulePassManager PassBuilder::buildModuleSimplificationPipeline(
     // SimplifyCFG.
     EarlyFPM.addPass(LowerExpectIntrinsicPass());
     EarlyFPM.addPass(SimplifyCFGPass());
+    EarlyFPM.addPass(LogicalSROAPass());
     EarlyFPM.addPass(SROAPass(SROAOptions::ModifyCFG));
     EarlyFPM.addPass(EarlyCSEPass());
     if (Level == OptimizationLevel::O3)
@@ -1290,6 +1297,7 @@ void PassBuilder::addVectorPasses(OptimizationLevel Level,
     // only turn this on after memcpyopt runs because this might hinder
     // memcpyopt's optimizations if done before. Look at the documentation for
     // `tryCanonicalizeStructToVector` in SROA.cpp to see why.
+    FPM.addPass(LogicalSROAPass());
     FPM.addPass(SROAPass(SROAOptions(SROAOptions::PreserveCFG,
                                      /*AggregateToVector=*/true)));
   }
@@ -1392,6 +1400,7 @@ void PassBuilder::addVectorPasses(OptimizationLevel Level,
     // only turn this on after memcpyopt runs because this might hinder
     // memcpyopt's optimizations if done before. Look at the documentation for
     // `tryCanonicalizeStructToVector` in SROA.cpp to see why.
+    FPM.addPass(LogicalSROAPass());
     FPM.addPass(SROAPass(SROAOptions(SROAOptions::PreserveCFG,
                                      /*AggregateToVector=*/true)));
   }
@@ -2170,6 +2179,7 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
   }
 
   // Break up allocas
+  FPM.addPass(LogicalSROAPass());
   FPM.addPass(SROAPass(SROAOptions::ModifyCFG));
 
   // LTO provides additional opportunities for tailcall elimination due to
