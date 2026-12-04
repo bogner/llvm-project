@@ -115,6 +115,7 @@ public:
     }
     addPass(createDXILMemIntrinsicsLegacyPass());
     addPass(createDXILCBufferAccessLegacyPass());
+    addPass(createDXILForwardHandleAccessesLegacyPass());
     addPass(createDXILRemoveUnusedResourcesLegacyPass());
     addPass(createDXILResourceAccessLegacyPass());
     addPass(createDXILIntrinsicExpansionLegacyPass());
@@ -126,7 +127,6 @@ public:
       addPass(createScalarizerPass(DxilScalarOptions));
     }
     addPass(createDXILFlattenArraysLegacyPass());
-    addPass(createDXILForwardHandleAccessesLegacyPass());
     if (OptLevel != CodeGenOptLevel::None) {
       addPass(createDeadStoreEliminationPass());
     }

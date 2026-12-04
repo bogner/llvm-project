@@ -1,8 +1,10 @@
 set(LLVM_LINK_COMPONENTS
   Analysis
+  AsmParser
   BinaryFormat
   Core
   FrontendHLSL
+  FrontendHLSLTransforms
   FrontendOffloading
   FrontendOpenACC
   FrontendOpenMP
@@ -14,6 +16,7 @@ set(LLVM_LINK_COMPONENTS
 
 add_llvm_unittest(LLVMFrontendTests
   EnumSetTest.cpp
+  HLSLForwardHandleAccessesTest.cpp
   HLSLBindingTest.cpp
   HLSLInterpolationTest.cpp
   HLSLRootSignatureDumpTest.cpp

@@ -924,6 +924,20 @@ void EmitAssemblyHelper::RunOptimizationPipeline(
   PassBuilder PB(TheModule->getContext(), TM.get(), PTO, PGOOpt, &PIC,
                  CI.getVirtualFileSystemPtr());
 
+  if (LangOpts.HLSL && TM) {
+    StringRef ForwardHandles;
+    if (TargetTriple.isDXIL())
+      ForwardHandles = "dxil-forward-handle-accesses";
+    else if (TargetTriple.isSPIRV())
+      ForwardHandles = "spirv-forward-handle-accesses";
+    if (!ForwardHandles.empty())
+      PB.registerOptimizerLastEPCallback(
+          [&PB, ForwardHandles](ModulePassManager &MPM, OptimizationLevel,
+                                ThinOrFullLTOPhase) {
+            cantFail(PB.parsePassPipeline(MPM, ForwardHandles));
+          });
+  }
+
   // Handle the assignment tracking feature options.
   switch (CodeGenOpts.getAssignmentTrackingMode()) {
   case CodeGenOptions::AssignmentTrackingOpts::Forced:

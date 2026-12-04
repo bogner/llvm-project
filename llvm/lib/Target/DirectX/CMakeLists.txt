@@ -59,6 +59,7 @@ add_llvm_target(DirectXCodeGen
   DirectXInfo
   DirectXIRPasses
   FrontendHLSL
+  FrontendHLSLTransforms
   IPO
   MC
   ScalarOpts

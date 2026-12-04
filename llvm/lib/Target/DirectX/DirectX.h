@@ -104,12 +104,11 @@ ModulePass *createDXILFlattenArraysLegacyPass();
 
 /// Pass to eliminate redundant stores and loads from handle globals.
 class DXILForwardHandleAccessesPass
-    : public OptionalPassInfoMixin<DXILForwardHandleAccessesPass> {
+    : public RequiredPassInfoMixin<DXILForwardHandleAccessesPass> {
 public:
   PreservedAnalyses run(Function &F, FunctionAnalysisManager &AM);
 };
 
-/// Initializer for DXIL Forward Handle Accesses Pass
 void initializeDXILForwardHandleAccessesLegacyPass(PassRegistry &);
 
 FunctionPass *createDXILForwardHandleAccessesLegacyPass();
