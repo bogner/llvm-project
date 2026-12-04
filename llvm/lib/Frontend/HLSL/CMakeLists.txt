@@ -21,3 +21,5 @@ add_llvm_component_library(LLVMFrontendHLSL
   Core
   Support
   )
+
+add_subdirectory(Transforms)

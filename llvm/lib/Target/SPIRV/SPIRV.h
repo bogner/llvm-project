@@ -60,6 +60,12 @@ public:
 
 ModulePass *createSPIRVRemoveUnusedResourcesLegacyPass();
 
+class SPIRVForwardHandleAccessesPass
+    : public RequiredPassInfoMixin<SPIRVForwardHandleAccessesPass> {
+public:
+  PreservedAnalyses run(Function &F, FunctionAnalysisManager &AM);
+};
+
 class SPIRVCBufferAccessPass
     : public RequiredPassInfoMixin<SPIRVCBufferAccessPass> {
 public:

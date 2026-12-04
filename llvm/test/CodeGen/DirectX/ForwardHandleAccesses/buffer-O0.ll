@@ -1,4 +1,4 @@
-; RUN: opt -S -dxil-forward-handle-accesses -mtriple=dxil--shadermodel6.3-library %s | FileCheck %s
+; RUN: opt -S -mtriple=dxil-pc-shadermodel6.6-compute -passes=dxil-forward-handle-accesses %s | FileCheck %s
 
 %"class.hlsl::RWStructuredBuffer" = type { target("dx.RawBuffer", <4 x float>, 1, 0) }
 

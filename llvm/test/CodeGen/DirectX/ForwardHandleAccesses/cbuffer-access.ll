@@ -1,4 +1,4 @@
-; RUN: opt -S -dxil-forward-handle-accesses -mtriple=dxil--shadermodel6.3-library %s | FileCheck %s
+; RUN: opt -S -mtriple=dxil-pc-shadermodel6.6-compute -passes=dxil-forward-handle-accesses %s | FileCheck %s
 
 %__cblayout_CB = type <{ float, i32, i32 }>
 %__cblayout_CB2 = type <{ float }>

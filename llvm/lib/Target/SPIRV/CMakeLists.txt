@@ -29,6 +29,7 @@ add_llvm_target(SPIRVCodeGen
   SPIRVCtorDtorLowering.cpp
   SPIRVEmitIntrinsics.cpp
   SPIRVGlobalRegistry.cpp
+  SPIRVForwardHandleAccesses.cpp
   SPIRVInstrInfo.cpp
   SPIRVInstructionSelector.cpp
   SPIRVLegalizeResourceBinding.cpp
@@ -74,6 +75,7 @@ add_llvm_target(SPIRVCodeGen
   Demangle
   GlobalISel
   FrontendHLSL
+  FrontendHLSLTransforms
   IPO
   MC
   MIRParser

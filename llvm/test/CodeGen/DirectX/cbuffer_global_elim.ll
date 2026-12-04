@@ -1,4 +1,5 @@
 ; RUN: opt -S -passes='dxil-cbuffer-access' %s -o - | FileCheck %s --check-prefixes=CHECK
+; RUN: opt -S -passes='dxil-cbuffer-access,function(dxil-forward-handle-accesses)' %s -o - | FileCheck %s --check-prefix=FORWARDED --implicit-check-not="load target("
 ; RUN: llc %s -o - | FileCheck %s --check-prefixes=CHECK-LOWERED
 ; RUN: llc %s -O3 -o - | FileCheck %s --check-prefixes=CHECK-LOWERED
 
@@ -22,6 +23,9 @@ target triple = "dxil-unknown-shadermodel6.6-compute"
 ; CHECK-LOWERED-NOT: @CB.cb = internal global target("dx.CBuffer", %__cblayout_CB) poison
 
 define void @main() {
+; FORWARDED-LABEL: define void @main()
+; FORWARDED: [[HANDLE:%.*]] = tail call target("dx.CBuffer", %__cblayout_CB) @llvm.dx.resource.handlefromimplicitbinding
+; FORWARDED: @llvm.dx.resource.getpointer{{.*}}(target("dx.CBuffer", %__cblayout_CB) [[HANDLE]], i32 0)
 entry:
   %cb_handle = tail call target("dx.CBuffer", %__cblayout_CB) @llvm.dx.resource.handlefromimplicitbinding.tdx.CBuffer_s___cblayout_CBst(i32 0, i32 0, i32 1, i32 0, ptr nonnull null)
   store target("dx.CBuffer", %__cblayout_CB) %cb_handle, ptr @CB.cb, align 4

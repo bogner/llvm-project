@@ -1,5 +1,5 @@
-; RUN: opt -S -dxil-forward-handle-accesses  %s | FileCheck %s  --check-prefixes=CHECK,FHCHECK
-; RUN: opt -S -mtriple=dxil--shadermodel6.3-compute -passes='function(dxil-forward-handle-accesses),dse' %s | FileCheck %s --check-prefix=CHECK
+; RUN: opt -S -mtriple=dxil-pc-shadermodel6.6-compute -passes=dxil-forward-handle-accesses %s | FileCheck %s --check-prefixes=CHECK,FHCHECK
+; RUN: opt -S -mtriple=dxil-pc-shadermodel6.6-compute -passes='function(dxil-forward-handle-accesses),dse' %s | FileCheck %s --check-prefix=CHECK
 
 ; Note: test to confirm fix for issues: 140819 & 151764
 

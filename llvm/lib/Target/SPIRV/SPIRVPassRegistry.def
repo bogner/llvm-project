@@ -44,6 +44,7 @@ MODULE_PASS("spirv-lower-resource-names", SPIRVLowerResourceNamesPass())
 FUNCTION_PASS("spirv-legalize-pointer-cast", SPIRVLegalizePointerCastPass(*static_cast<const SPIRVTargetMachine *>(this)))
 FUNCTION_PASS("spirv-merge-region-exits", SPIRVMergeRegionExitTargetsPass())
 FUNCTION_PASS("spirv-regularizer", SPIRVRegularizerPass())
+FUNCTION_PASS("spirv-forward-handle-accesses", SPIRVForwardHandleAccessesPass())
 FUNCTION_PASS("spirv-structurizer", SPIRVStructurizerPass())
 #undef FUNCTION_PASS
 
