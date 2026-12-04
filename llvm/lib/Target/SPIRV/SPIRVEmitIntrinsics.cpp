@@ -455,7 +455,6 @@ public:
   Instruction *visitInstruction(Instruction &I) { return &I; }
   Instruction *visitSwitchInst(SwitchInst &I);
   Instruction *visitGetElementPtrInst(GetElementPtrInst &I);
-  Instruction *visitIntrinsicInst(IntrinsicInst &I);
   Instruction *visitBitCastInst(BitCastInst &I);
   Instruction *visitInsertElementInst(InsertElementInst &I);
   Instruction *visitExtractElementInst(ExtractElementInst &I);
@@ -468,6 +467,16 @@ public:
   Instruction *visitAtomicRMWInst(AtomicRMWInst &I);
   Instruction *visitUnreachableInst(UnreachableInst &I);
   Instruction *visitCallInst(CallInst &I);
+  Instruction *visitStructuredAllocaInst(StructuredAllocaInst &I);
+  Instruction *visitStructuredGEPInst(StructuredGEPInst &I);
+  Instruction *visitIntrinsicInst(IntrinsicInst &I) {
+    if (auto *SAI = dyn_cast<StructuredAllocaInst>(&I))
+      return visitStructuredAllocaInst(*SAI);
+    if (auto *SGEP = dyn_cast<StructuredGEPInst>(&I))
+      return visitStructuredGEPInst(*SGEP);
+    return InstVisitor<SPIRVEmitIntrinsicsImpl,
+                       Instruction *>::visitIntrinsicInst(I);
+  }
 
   bool runOnModule(Module &M);
 };
@@ -1115,6 +1124,8 @@ Type *SPIRVEmitIntrinsicsImpl::deduceElementTypeHelper(
   // look for known basic patterns of type inference
   if (auto *Ref = dyn_cast<AllocaInst>(I)) {
     maybeAssignPtrType(Ty, I, Ref->getAllocatedType(), UnknownElemTypeI8);
+  } else if (auto *Ref = dyn_cast<StructuredAllocaInst>(I)) {
+    maybeAssignPtrType(Ty, I, Ref->getAllocationType(), UnknownElemTypeI8);
   } else if (auto *Ref = dyn_cast<GetElementPtrInst>(I)) {
     Ty = getGEPType(Ref);
   } else if (auto *SGEP = dyn_cast<StructuredGEPInst>(I)) {
@@ -2189,11 +2200,21 @@ static bool isFirstIndexZero(const GetElementPtrInst *GEP) {
   return GEP->getNumIndices() > 0 && match(GEP->getOperand(1), m_Zero());
 }
 
-Instruction *SPIRVEmitIntrinsicsImpl::visitIntrinsicInst(IntrinsicInst &I) {
-  auto *SGEP = dyn_cast<StructuredGEPInst>(&I);
-  if (!SGEP)
-    return &I;
+Instruction *
+SPIRVEmitIntrinsicsImpl::visitStructuredAllocaInst(StructuredAllocaInst &I) {
+  IRBuilder<> B(I.getParent());
+  B.SetInsertPoint(&I);
+  TrackConstants = false;
+  Type *PtrTy = I.getType();
+  Instruction *NewI = B.CreateIntrinsicWithoutFolding(Intrinsic::spv_alloca,
+                                                      {PtrTy}, {B.getInt32(1)});
+  replaceAllUsesWithAndErase(B, &I, NewI);
+  return NewI;
+}
 
+
+Instruction *
+SPIRVEmitIntrinsicsImpl::visitStructuredGEPInst(StructuredGEPInst &I) {
   IRBuilder<> B(I.getParent());
   B.SetInsertPoint(&I);
   SmallVector<Type *, 2> Types = {I.getType(), I.getOperand(0)->getType()};
@@ -2201,8 +2222,8 @@ Instruction *SPIRVEmitIntrinsicsImpl::visitIntrinsicInst(IntrinsicInst &I) {
   Args.push_back(/* inBounds= */ B.getInt1(true));
   Args.push_back(I.getOperand(0));
   Args.push_back(/* zero index */ B.getInt32(0));
-  for (unsigned J = 0; J < SGEP->getNumIndices(); ++J)
-    Args.push_back(SGEP->getIndexOperand(J));
+  for (unsigned J = 0; J < I.getNumIndices(); ++J)
+    Args.push_back(I.getIndexOperand(J));
 
   Instruction *NewI =
       B.CreateIntrinsicWithoutFolding(Intrinsic::spv_gep, Types, Args);
