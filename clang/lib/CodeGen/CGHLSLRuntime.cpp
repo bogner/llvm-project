@@ -2496,8 +2496,8 @@ void CGHLSLRuntime::emitEntryFunction(const FunctionDecl *FD,
   for (auto &SourcePair : OutputSemantic) {
     llvm::Value *Source = SourcePair.first;
     llvm::Type *ElementType = SourcePair.second;
-    AllocaInst *AI = dyn_cast<AllocaInst>(Source);
-    llvm::Value *SourceValue = AI ? B.CreateLoad(ElementType, Source) : Source;
+    llvm::Value *SourceValue =
+        ElementType ? B.CreateLoad(ElementType, Source) : Source;
 
     auto AttrBegin = FD->specific_attr_begin<HLSLAppliedSemanticAttr>();
     auto AttrEnd = FD->specific_attr_end<HLSLAppliedSemanticAttr>();
