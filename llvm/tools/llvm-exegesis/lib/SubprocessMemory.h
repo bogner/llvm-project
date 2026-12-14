@@ -54,7 +54,7 @@ private:
     int FD;
   };
 
-  int AuxiliaryMemoryFD = -1;
+  [[maybe_unused]] int AuxiliaryMemoryFD = -1;
   std::vector<MemoryDefinitionFD> MemoryDefinitionFDs;
 };
 
